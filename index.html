@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zavx BioLab — Interactive Animal Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-midnight: #06020d;
+      --bg-card: rgba(16, 7, 34, 0.86);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-midnight);
+      color: #f5f3ff;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .midnight-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(168, 85, 247, 0.22), transparent 44%),
+        radial-gradient(circle at 82% 24%, rgba(34, 211, 238, 0.18), transparent 42%),
+        radial-gradient(circle at 50% 90%, rgba(244, 114, 182, 0.16), transparent 46%),
+        linear-gradient(180deg, #06020d 0%, #0b0419 55%, #06020d 100%);
+    }
+
+    .midnight-grid {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(34, 211, 238, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(168, 85, 247, 0.06) 1px, transparent 1px);
+      background-size: 38px 38px;
+      mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.15));
+    }
+
+    .panel-glass {
+      background: var(--bg-card);
+      backdrop-filter: blur(14px);
+      box-shadow:
+        0 0 0 1px rgba(168, 85, 247, 0.26),
+        0 18px 45px -15px rgba(0, 0, 0, 0.85),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .neon-title {
+      text-shadow: 0 0 18px rgba(192, 132, 252, 0.55), 0 0 32px rgba(34, 211, 238, 0.3);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="selection:bg-cyan-400 selection:text-slate-950">
+  <div class="midnight-bg"></div>
+  <div class="midnight-grid"></div>
+
+  <!-- Toast Box -->
+  <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-2xl panel-glass border border-cyan-400/50 text-xs sm:text-sm font-extrabold text-cyan-200 shadow-2xl"></div>
+
+  <div class="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-5">
+    <!-- Top Header -->
+    <header class="panel-glass rounded-3xl p-3.5 sm:p-4 mb-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-cyan-500 via-purple-600 to-fuchsia-500 flex items-center justify-center text-2xl shadow-[0_0_24px_rgba(34,211,238,0.45)]">
+          🧬
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-2xl font-black tracking-tight uppercase text-white neon-title">
+              Zavx BioLab
+            </h1>
+            <span class="hidden sm:inline-block text-[10px] font-mono-tech font-bold px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-200">
+              CLEAN ANATOMY
+            </span>
+          </div>
+          <p class="text-[11px] text-purple-300/80">
+            Explore flesh, bones, brain &amp; organs — click any part or run live lab experiments.
+          </p>
+        </div>
+      </div>
+
+      <!-- Species & View Mode Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center bg-[#090314] p-1 rounded-xl border border-purple-500/35" role="group" aria-label="Species">
+          <button id="sp-custom" type="button" onclick="setSpecies('custom')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-black uppercase transition cursor-pointer">🧪 Custom</button>
+          <button id="sp-fox" type="button" onclick="setSpecies('fox')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-black uppercase transition cursor-pointer">🦊 Fox</button>
+          <button id="sp-cat" type="button" onclick="setSpecies('cat')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-black uppercase transition cursor-pointer">🐱 Cat</button>
+          <button id="sp-bear" type="button" onclick="setSpecies('bear')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-black uppercase transition cursor-pointer">🐻 Bear</button>
+        </div>
+
+        <button id="soundBtn" type="button" onclick="toggleSound()" class="px-3 py-2 rounded-xl bg-[#0b0419] hover:bg-purple-950 border border-purple-500/35 text-xs font-bold text-purple-200 transition cursor-pointer">
+          🔊 Sound: ON
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 12-Column Workspace -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Left: Interactive Anatomy Canvas (8 cols) -->
+      <section class="lg:col-span-8 flex flex-col gap-3">
+        <!-- Layer Toggles Bar -->
+        <div class="panel-glass rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[10px] font-bold uppercase text-purple-300/75 mr-1">Layers:</span>
+            <button id="layer-flesh" type="button" onclick="toggleLayer('flesh')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black uppercase transition cursor-pointer">Flesh</button>
+            <button id="layer-bones" type="button" onclick="toggleLayer('bones')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black uppercase transition cursor-pointer">Bones</button>
+            <button id="layer-brain" type="button" onclick="toggleLayer('brain')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black uppercase transition cursor-pointer">Brain</button>
+            <button id="layer-organs" type="button" onclick="toggleLayer('organs')" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black uppercase transition cursor-pointer">Organs</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="applyPreset('full')" class="px-2.5 py-1 rounded-lg bg-purple-950/80 hover:bg-purple-900 border border-purple-400/35 text-[10px] font-extrabold uppercase text-purple-100 cursor-pointer">Full Bio</button>
+            <button type="button" onclick="applyPreset('xray')" class="px-2.5 py-1 rounded-lg bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-400/40 text-[10px] font-extrabold uppercase text-cyan-200 cursor-pointer">X-Ray</button>
+          </div>
+        </div>
+
+        <!-- Canvas Viewport -->
+        <div class="panel-glass rounded-3xl p-2 sm:p-3 border border-cyan-400/25 relative overflow-hidden">
+          <div class="w-full h-[360px] sm:h-[430px] rounded-2xl overflow-hidden relative bg-[#070312] border border-purple-500/25">
+            <canvas id="labCanvas"></canvas>
+            <div class="pointer-events-none absolute top-3 left-3 flex flex-wrap gap-2">
+              <span id="stateBadge" class="px-2.5 py-1 rounded-full bg-black/60 border border-cyan-400/40 text-[10px] font-mono-tech font-bold text-cyan-200">
+                STATE: CALM &amp; ALERT
+              </span>
+              <span id="encounterBadge" class="hidden px-2.5 py-1 rounded-full bg-fuchsia-950/80 border border-fuchsia-400/50 text-[10px] font-mono-tech font-bold text-fuchsia-200">
+                VS: NONE
+              </span>
+              <span class="px-2.5 py-1 rounded-full bg-black/60 border border-purple-400/35 text-[10px] font-mono-tech font-bold text-purple-200">
+                CLICK AN ORGAN TO INSPECT
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Custom Creature Builder + Encounter Controls -->
+        <div class="panel-glass rounded-3xl p-3.5 border border-cyan-400/25">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-xs sm:text-sm font-black uppercase tracking-wide text-white">
+              🧬 Custom Animal Designer (Flesh, Bones, Organs &amp; Brain)
+            </h2>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="randomizeCustom()" class="px-2.5 py-1 rounded-lg bg-fuchsia-600/30 hover:bg-fuchsia-600/50 border border-fuchsia-400/50 text-[10px] font-extrabold uppercase text-fuchsia-200 cursor-pointer">🎲 Randomize Weirdo</button>
+              <button type="button" onclick="setSpecies('custom')" class="px-2.5 py-1 rounded-lg bg-cyan-600/25 hover:bg-cyan-600/45 border border-cyan-400/50 text-[10px] font-extrabold uppercase text-cyan-200 cursor-pointer">✨ Edit My Animal</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-[11px]">
+            <!-- Flesh Customizer -->
+            <div class="p-2.5 rounded-2xl bg-[#0b0419] border border-fuchsia-500/30 space-y-2">
+              <div class="font-black text-fuchsia-300 uppercase">1. Flesh</div>
+              <label class="block text-purple-200/80">
+                Body Width: <span id="lbl-bodyWidth" class="font-mono-tech text-white">1.00</span>
+                <input id="inp-bodyWidth" type="range" min="0.65" max="1.45" step="0.05" value="1.0" oninput="updateCustomParam('bodyWidth', this.value)" class="w-full accent-fuchsia-400 cursor-pointer" />
+              </label>
+              <label class="block text-purple-200/80">
+                Tail Length: <span id="lbl-tailLen" class="font-mono-tech text-white">1.00</span>
+                <input id="inp-tailLen" type="range" min="0.3" max="1.8" step="0.05" value="1.0" oninput="updateCustomParam('tailLen', this.value)" class="w-full accent-fuchsia-400 cursor-pointer" />
+              </label>
+              <label class="block text-purple-200/80">
+                Ear Size: <span id="lbl-earSize" class="font-mono-tech text-white">1.00</span>
+                <input id="inp-earSize" type="range" min="0.2" max="1.7" step="0.05" value="1.0" oninput="updateCustomParam('earSize', this.value)" class="w-full accent-fuchsia-400 cursor-pointer" />
+              </label>
+              <label class="flex items-center justify-between text-purple-200/80">
+                Skin Glow Color
+                <input id="inp-fleshColor" type="color" value="#e879f9" oninput="updateCustomParam('fleshColor', this.value)" class="w-7 h-5 rounded bg-transparent border-0 cursor-pointer" />
+              </label>
+            </div>
+
+            <!-- Bones Customizer -->
+            <div class="p-2.5 rounded-2xl bg-[#0b0419] border border-slate-400/30 space-y-2">
+              <div class="font-black text-slate-200 uppercase">2. Bones</div>
+              <label class="block text-purple-200/80">
+                Rib Count: <span id="lbl-ribCount" class="font-mono-tech text-white">6</span>
+                <input id="inp-ribCount" type="range" min="3" max="10" step="1" value="6" oninput="updateCustomParam('ribCount', this.value)" class="w-full accent-slate-300 cursor-pointer" />
+              </label>
+              <label class="block text-purple-200/80">
+                Leg Height: <span id="lbl-legLen" class="font-mono-tech text-white">1.00</span>
+                <input id="inp-legLen" type="range" min="0.6" max="1.45" step="0.05" value="1.0" oninput="updateCustomParam('legLen', this.value)" class="w-full accent-slate-300 cursor-pointer" />
+              </label>
+              <label class="block text-purple-200/80">
+                Skull Size: <span id="lbl-skullSize" class="font-mono-tech text-white">1.00</span>
+                <input id="inp-skullSize" type="range" min="0.7" max="1.45" step="0.05" value="1.0" oninput="updateCustomParam('skullSize', this.value)" class="w-full accent-slate-300 cursor-pointer" />
+              </label>
+              <label class="flex items-center justify-between text-purple-200/80">
+                Bone Color
+                <input id="inp-boneColor" type="color" value="#e2e8f0" oninput="updateCustomParam('boneColor', this.value)" class="w-7 h-5 rounded bg-transparent border-0 cursor-pointer" />
+              </label>
+            </div>
+
+            <!-- Organs Customizer -->
+            <div class="p-2.5 rounded-2xl bg-[#0b0419] border border-emerald-400/30 space-y-2">
+              <div class="font-black text-emerald-300 uppercase">3. Organs</div>
+              <label class="block text-purple-200/80">
+                Heart Size: <span id="lbl-heartSize" class="font-mono-tech text-white">1.00</span>
+                <input id="inp-heartSize" type="range" min="0.6" max="1.75" step="0.05" value="1.0" oninput="updateCustomParam('heartSize', this.value)" class="w-full accent-rose-400 cursor-pointer" />
+              </label>
+              <label class="block text-purple-200/80">
+                Lung Size: <span id="lbl-lungSize" class="font-mono-tech text-white">1.00</span>
+                <input id="inp-lungSize" type="range" min="0.6" max="1.65" step="0.05" value="1.0" oninput="updateCustomParam('lungSize', this.value)" class="w-full accent-cyan-400 cursor-pointer" />
+              </label>
+              <label class="block text-purple-200/80">
+                Stomach Size: <span id="lbl-stomachSize" class="font-mono-tech text-white">1.00</span>
+                <input id="inp-stomachSize" type="range" min="0.6" max="1.7" step="0.05" value="1.0" oninput="updateCustomParam('stomachSize', this.value)" class="w-full accent-emerald-400 cursor-pointer" />
+              </label>
+              <label class="flex items-center justify-between text-purple-200/80">
+                Heart Color
+                <input id="inp-heartColor" type="color" value="#f43f5e" oninput="updateCustomParam('heartColor', this.value)" class="w-7 h-5 rounded bg-transparent border-0 cursor-pointer" />
+              </label>
+            </div>
+
+            <!-- Brain Customizer -->
+            <div class="p-2.5 rounded-2xl bg-[#0b0419] border border-purple-400/35 space-y-2">
+              <div class="font-black text-purple-300 uppercase">4. Brain</div>
+              <label class="block text-purple-200/80">
+                Brain Size: <span id="lbl-brainSize" class="font-mono-tech text-white">1.00</span>
+                <input id="inp-brainSize" type="range" min="0.55" max="1.9" step="0.05" value="1.0" oninput="updateCustomParam('brainSize', this.value)" class="w-full accent-purple-400 cursor-pointer" />
+              </label>
+              <label class="block text-purple-200/80">
+                Pulse Speed: <span id="lbl-pulseSpeed" class="font-mono-tech text-white">1.00</span>
+                <input id="inp-pulseSpeed" type="range" min="0.4" max="2.4" step="0.1" value="1.0" oninput="updateCustomParam('pulseSpeed', this.value)" class="w-full accent-purple-400 cursor-pointer" />
+              </label>
+              <label class="flex items-center justify-between text-purple-200/80">
+                Brain Glow
+                <input id="inp-brainColor" type="color" value="#c084fc" oninput="updateCustomParam('brainColor', this.value)" class="w-7 h-5 rounded bg-transparent border-0 cursor-pointer" />
+              </label>
+              <label class="flex items-center justify-between text-purple-200/80">
+                Double Eyes?
+                <input id="inp-multiEye" type="checkbox" onchange="updateCustomParam('multiEye', this.checked)" class="accent-cyan-400 cursor-pointer" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Encounter Arena Bar -->
+        <div class="panel-glass rounded-3xl p-3.5 border border-amber-400/25">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <h2 class="text-xs sm:text-sm font-black uppercase tracking-wide text-white">
+              ⚔️ Face &amp; Interact With Premade Animals
+            </h2>
+            <span id="encounterStatus" class="text-[11px] font-bold text-amber-200">Pick an opponent to enter the lab!</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2.5">
+            <button id="opp-fox" type="button" onclick="spawnOpponent('fox')" class="p-2 rounded-2xl bg-[#100624] hover:bg-[#1e0d3f] border border-orange-400/40 text-xs font-black text-orange-200 cursor-pointer">🦊 Face Fox</button>
+            <button id="opp-cat" type="button" onclick="spawnOpponent('cat')" class="p-2 rounded-2xl bg-[#100624] hover:bg-[#1e0d3f] border border-purple-400/40 text-xs font-black text-purple-200 cursor-pointer">🐱 Face Cat</button>
+            <button id="opp-bear" type="button" onclick="spawnOpponent('bear')" class="p-2 rounded-2xl bg-[#100624] hover:bg-[#1e0d3f] border border-amber-500/45 text-xs font-black text-amber-200 cursor-pointer">🐻 Face Bear</button>
+            <button type="button" onclick="spawnOpponent(null)" class="p-2 rounded-2xl bg-[#100624] hover:bg-[#1e0d3f] border border-slate-500/40 text-xs font-black text-slate-200 cursor-pointer">✖ Clear</button>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="interactOpponent('greet')" class="p-2 rounded-xl bg-cyan-950/70 hover:bg-cyan-900 border border-cyan-400/40 text-[11px] font-black text-cyan-200 cursor-pointer">👋 Sniff / Greet</button>
+            <button type="button" onclick="interactOpponent('play')" class="p-2 rounded-xl bg-emerald-950/70 hover:bg-emerald-900 border border-emerald-400/40 text-[11px] font-black text-emerald-200 cursor-pointer">🎾 Play Chase</button>
+            <button type="button" onclick="interactOpponent('roar')" class="p-2 rounded-xl bg-rose-950/70 hover:bg-rose-900 border border-rose-400/40 text-[11px] font-black text-rose-200 cursor-pointer">💥 Roar / Stare Down</button>
+          </div>
+        </div>
+
+        <!-- Quick Experiment Bar -->
+        <div class="panel-glass rounded-3xl p-3.5 border border-fuchsia-400/25">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-xs sm:text-sm font-black uppercase tracking-wide text-white">
+              🧪 Lab Experiments
+            </h2>
+            <span class="text-[11px] text-purple-300/75">Watch vitals, digestion &amp; brainwaves react!</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+            <button type="button" onclick="runExperiment('feed')" class="p-2.5 rounded-2xl bg-[#100624] hover:bg-[#1e0d3f] border border-emerald-400/40 text-center transition active:scale-95 cursor-pointer">
+              <div class="text-lg">🍎</div>
+              <div class="text-[11px] font-black text-emerald-200">Feed Snack</div>
+            </button>
+            <button type="button" onclick="runExperiment('sprint')" class="p-2.5 rounded-2xl bg-[#100624] hover:bg-[#1e0d3f] border border-rose-400/40 text-center transition active:scale-95 cursor-pointer">
+              <div class="text-lg">⚡</div>
+              <div class="text-[11px] font-black text-rose-200">Adrenaline</div>
+            </button>
+            <button type="button" onclick="runExperiment('calm')" class="p-2.5 rounded-2xl bg-[#100624] hover:bg-[#1e0d3f] border border-cyan-400/40 text-center transition active:scale-95 cursor-pointer">
+              <div class="text-lg">🎵</div>
+              <div class="text-[11px] font-black text-cyan-200">Calm Chime</div>
+            </button>
+            <button type="button" onclick="runExperiment('oxygen')" class="p-2.5 rounded-2xl bg-[#100624] hover:bg-[#1e0d3f] border border-sky-400/40 text-center transition active:scale-95 cursor-pointer">
+              <div class="text-lg">💨</div>
+              <div class="text-[11px] font-black text-sky-200">Deep Breath</div>
+            </button>
+            <button type="button" onclick="runExperiment('sleep')" class="p-2.5 rounded-2xl bg-[#100624] hover:bg-[#1e0d3f] border border-purple-400/40 text-center transition active:scale-95 cursor-pointer">
+              <div class="text-lg">💤</div>
+              <div class="text-[11px] font-black text-purple-200">Rest Mode</div>
+            </button>
+            <button type="button" onclick="runExperiment('reset')" class="p-2.5 rounded-2xl bg-[#100624] hover:bg-[#1e0d3f] border border-amber-400/40 text-center transition active:scale-95 cursor-pointer">
+              <div class="text-lg">🔄</div>
+              <div class="text-[11px] font-black text-amber-200">Reset Lab</div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Live Vitals & Organ Inspector (4 cols) -->
+      <section class="lg:col-span-4 flex flex-col gap-4">
+        <!-- Live Vitals -->
+        <div class="panel-glass rounded-3xl p-4 border border-purple-400/30">
+          <h2 class="text-sm font-black uppercase tracking-wide text-white mb-3">
+            📊 Live Biometrics
+          </h2>
+          <div class="space-y-3">
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1">
+                <span class="text-rose-300">❤️ Heart Rate</span>
+                <span id="valBpm" class="font-mono-tech text-white">88 BPM</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-black/60 overflow-hidden">
+                <div id="barBpm" class="h-full bg-gradient-to-r from-rose-500 to-pink-400 transition-all duration-300" style="width: 44%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1">
+                <span class="text-cyan-300">🫁 Oxygen / Breath</span>
+                <span id="valO2" class="font-mono-tech text-white">98%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-black/60 overflow-hidden">
+                <div id="barO2" class="h-full bg-gradient-to-r from-cyan-500 to-sky-300 transition-all duration-300" style="width: 98%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1">
+                <span class="text-fuchsia-300">🧠 Brain Activity</span>
+                <span id="valBrain" class="font-mono-tech text-white">54%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-black/60 overflow-hidden">
+                <div id="barBrain" class="h-full bg-gradient-to-r from-purple-500 to-fuchsia-400 transition-all duration-300" style="width: 54%"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1">
+                <span class="text-emerald-300">🍽️ Digestion / Energy</span>
+                <span id="valEnergy" class="font-mono-tech text-white">76%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-black/60 overflow-hidden">
+                <div id="barEnergy" class="h-full bg-gradient-to-r from-emerald-500 to-lime-300 transition-all duration-300" style="width: 76%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Organ Inspector Card -->
+        <div class="panel-glass rounded-3xl p-4 border border-cyan-400/30 flex-1 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-sm font-black uppercase tracking-wide text-white">
+              🔬 Organ Inspector
+            </h2>
+            <span id="inspectTag" class="text-[10px] font-mono-tech font-bold px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/40 text-purple-200">
+              BRAIN
+            </span>
+          </div>
+          <div id="inspectTitle" class="text-base font-black text-cyan-300 mb-1">
+            Cerebral Cortex
+          </div>
+          <p id="inspectDesc" class="text-xs text-purple-100/85 leading-relaxed mb-4">
+            Processes sight, sound, balance, and movement. Try triggering Adrenaline or Rest Mode to watch the glowing neural pulses speed up or slow down!
+          </p>
+
+          <!-- Quick Select Chips -->
+          <div class="mt-auto">
+            <div class="text-[10px] font-bold uppercase text-purple-300/70 mb-2">Quick Inspect:</div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="inspectPart('brain')" class="px-2.5 py-1 rounded-lg bg-[#0d051d] hover:bg-purple-900 border border-fuchsia-400/35 text-[11px] font-bold text-fuchsia-200 cursor-pointer">🧠 Brain</button>
+              <button type="button" onclick="inspectPart('heart')" class="px-2.5 py-1 rounded-lg bg-[#0d051d] hover:bg-purple-900 border border-rose-400/35 text-[11px] font-bold text-rose-200 cursor-pointer">❤️ Heart</button>
+              <button type="button" onclick="inspectPart('lungs')" class="px-2.5 py-1 rounded-lg bg-[#0d051d] hover:bg-purple-900 border border-cyan-400/35 text-[11px] font-bold text-cyan-200 cursor-pointer">🫁 Lungs</button>
+              <button type="button" onclick="inspectPart('stomach')" class="px-2.5 py-1 rounded-lg bg-[#0d051d] hover:bg-purple-900 border border-emerald-400/35 text-[11px] font-bold text-emerald-200 cursor-pointer">🍏 Stomach</button>
+              <button type="button" onclick="inspectPart('bones')" class="px-2.5 py-1 rounded-lg bg-[#0d051d] hover:bg-purple-900 border border-slate-300/35 text-[11px] font-bold text-slate-200 cursor-pointer">🦴 Skeleton</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * ZAVX BIOLAB — INTERACTIVE ANIMAL ANATOMY & EXPERIMENT ENGINE
+     * Clean stylized sci-fi biology simulator (flesh, bones, brain, organs)
+     * ============================================================================
+     */
+
+    const PART_INFO = {
+      brain: {
+        tag: 'BRAIN',
+        title: 'Cerebral Cortex & Signals',
+        desc: 'Controls reflexes, mood, and sensory input. Trigger Adrenaline or Calm Chime to see how fast glowing nerve impulses travel along the spine!'
+      },
+      heart: {
+        tag: 'CIRCULATION',
+        title: 'Four-Chamber Heart',
+        desc: 'Pumps oxygenated blood through the body. Its beat speed on the canvas syncs directly to the live BPM reading.'
+      },
+      lungs: {
+        tag: 'RESPIRATORY',
+        title: 'Elastic Lungs',
+        desc: 'Expand and contract to absorb oxygen. Hit Deep Breath to watch the ribcage and lungs take a full recovery cycle.'
+      },
+      stomach: {
+        tag: 'DIGESTIVE',
+        title: 'Digestive Stomach',
+        desc: 'Breaks down snacks into energy. Click Feed Snack to drop a glowing food pellet that travels down and boosts Energy.'
+      },
+      bones: {
+        tag: 'SKELETON',
+        title: 'Skull, Spine & Ribcage',
+        desc: 'Protects the brain, heart, and lungs while giving the animal its shape and stride. Toggle Flesh off for a crisp X-Ray look.'
+      }
+    };
+
+    const SPECIES_STYLE = {
+      custom: {
+        label: 'Custom Specimen',
+        flesh: 'rgba(232, 121, 249, 0.28)',
+        fleshStroke: '#e879f9',
+        earSize: 1.0,
+        tailLen: 1.0,
+        bodyWidth: 1.0,
+        legLen: 1.0,
+        skullSize: 1.0,
+        ribCount: 6,
+        heartSize: 1.0,
+        lungSize: 1.0,
+        stomachSize: 1.0,
+        brainSize: 1.0,
+        pulseSpeed: 1.0,
+        boneColor: '#e2e8f0',
+        heartColor: '#f43f5e',
+        brainColor: '#c084fc',
+        multiEye: false
+      },
+      fox: {
+        label: 'Neon Fox',
+        flesh: 'rgba(251, 146, 60, 0.28)',
+        fleshStroke: '#fb923c',
+        earSize: 1.15,
+        tailLen: 1.25,
+        bodyWidth: 0.96,
+        legLen: 1.05,
+        skullSize: 0.94,
+        ribCount: 6,
+        heartSize: 0.95,
+        lungSize: 1.0,
+        stomachSize: 0.92,
+        brainSize: 1.05,
+        pulseSpeed: 1.15,
+        boneColor: '#e2e8f0',
+        heartColor: '#f43f5e',
+        brainColor: '#38bdf8',
+        multiEye: false
+      },
+      cat: {
+        label: 'Midnight Cat',
+        flesh: 'rgba(168, 85, 247, 0.30)',
+        fleshStroke: '#c084fc',
+        earSize: 0.9,
+        tailLen: 1.35,
+        bodyWidth: 0.9,
+        legLen: 0.92,
+        skullSize: 0.92,
+        ribCount: 5,
+        heartSize: 0.9,
+        lungSize: 0.92,
+        stomachSize: 0.88,
+        brainSize: 1.1,
+        pulseSpeed: 1.25,
+        boneColor: '#f1f5f9',
+        heartColor: '#fb7185',
+        brainColor: '#e879f9',
+        multiEye: false
+      },
+      bear: {
+        label: 'Cyber Bear',
+        flesh: 'rgba(217, 119, 6, 0.30)',
+        fleshStroke: '#f59e0b',
+        earSize: 0.52,
+        tailLen: 0.38,
+        bodyWidth: 1.28,
+        legLen: 0.95,
+        skullSize: 1.18,
+        ribCount: 8,
+        heartSize: 1.3,
+        lungSize: 1.28,
+        stomachSize: 1.38,
+        brainSize: 1.08,
+        pulseSpeed: 0.8,
+        boneColor: '#e2e8f0',
+        heartColor: '#ef4444',
+        brainColor: '#a855f7',
+        multiEye: false
+      }
+    };
+
+    const state = {
+      species: 'custom',
+      opponent: null,
+      encounterAnim: null,
+      soundOn: true,
+      audioCtx: null,
+      layers: {
+        flesh: true,
+        bones: true,
+        brain: true,
+        organs: true
+      },
+      selectedPart: 'brain',
+      mood: 'CALM & ALERT',
+      bpm: 88,
+      targetBpm: 88,
+      oxygen: 98,
+      targetO2: 98,
+      brainActivity: 54,
+      targetBrain: 54,
+      energy: 76,
+      targetEnergy: 76,
+      sleepMode: false,
+      foodPellet: null,
+      pulses: [],
+      particles: [],
+      hitZones: []
+    };
+
+    // Audio synthesizer
+    function playTone(freq, type = 'sine', duration = 0.12, gainVal = 0.05, endFreq = null) {
+      if (!state.soundOn) return;
+      try {
+        if (!state.audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          state.audioCtx = new AudioCtx();
+        }
+        if (state.audioCtx.state === 'suspended') state.audioCtx.resume();
+        const ctx = state.audioCtx;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), ctx.currentTime + duration);
+        gain.gain.setValueAtTime(gainVal, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0008, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (err) {
+        // Ignore audio errors
+      }
+    }
+
+    function toggleSound() {
+      state.soundOn = !state.soundOn;
+      document.getElementById('soundBtn').textContent = state.soundOn ? '🔊 Sound: ON' : '🔇 Sound: OFF';
+      if (state.soundOn) playTone(560, 'sine', 0.09, 0.04, 720);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toastBox');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    function setSpecies(key) {
+      if (!SPECIES_STYLE[key]) return;
+      state.species = key;
+      updateUIButtons();
+      playTone(460, 'triangle', 0.1, 0.05, 620);
+      showToast(`Specimen switched to ${SPECIES_STYLE[key].label}`);
+    }
+
+    function hexToRgba(hex, alpha) {
+      if (!hex || !hex.startsWith('#') || hex.length !== 7) return `rgba(232,121,249,${alpha})`;
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function updateCustomParam(param, rawVal) {
+      const c = SPECIES_STYLE.custom;
+      state.species = 'custom';
+      if (param === 'fleshColor') {
+        c.fleshStroke = rawVal;
+        c.flesh = hexToRgba(rawVal, 0.28);
+      } else if (param === 'boneColor' || param === 'heartColor' || param === 'brainColor') {
+        c[param] = rawVal;
+      } else if (param === 'multiEye') {
+        c.multiEye = Boolean(rawVal);
+      } else {
+        const val = parseFloat(rawVal);
+        c[param] = val;
+        const lbl = document.getElementById(`lbl-${param}`);
+        if (lbl) lbl.textContent = param === 'ribCount' ? `${Math.round(val)}` : val.toFixed(2);
+      }
+      updateUIButtons();
+    }
+
+    function randomizeCustom() {
+      const pickHex = () => '#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0');
+      const rand = (min, max, step = 0.05) => Math.round((min + Math.random() * (max - min)) / step) * step;
+
+      const bodyWidth = rand(0.7, 1.4);
+      const tailLen = rand(0.35, 1.75);
+      const earSize = rand(0.25, 1.65);
+      const ribCount = rand(3, 10, 1);
+      const legLen = rand(0.65, 1.4);
+      const skullSize = rand(0.75, 1.4);
+      const heartSize = rand(0.65, 1.65);
+      const lungSize = rand(0.65, 1.55);
+      const stomachSize = rand(0.65, 1.65);
+      const brainSize = rand(0.65, 1.8);
+      const pulseSpeed = rand(0.5, 2.2, 0.1);
+      const fleshColor = pickHex();
+      const boneColor = pickHex();
+      const heartColor = pickHex();
+      const brainColor = pickHex();
+      const multiEye = Math.random() > 0.5;
+
+      const setInput = (id, val, param) => {
+        const el = document.getElementById(id);
+        if (el) {
+          if (el.type === 'checkbox') el.checked = val;
+          else el.value = val;
+        }
+        updateCustomParam(param, val);
+      };
+
+      setInput('inp-bodyWidth', bodyWidth, 'bodyWidth');
+      setInput('inp-tailLen', tailLen, 'tailLen');
+      setInput('inp-earSize', earSize, 'earSize');
+      setInput('inp-ribCount', ribCount, 'ribCount');
+      setInput('inp-legLen', legLen, 'legLen');
+      setInput('inp-skullSize', skullSize, 'skullSize');
+      setInput('inp-heartSize', heartSize, 'heartSize');
+      setInput('inp-lungSize', lungSize, 'lungSize');
+      setInput('inp-stomachSize', stomachSize, 'stomachSize');
+      setInput('inp-brainSize', brainSize, 'brainSize');
+      setInput('inp-pulseSpeed', pulseSpeed, 'pulseSpeed');
+      setInput('inp-fleshColor', fleshColor, 'fleshColor');
+      setInput('inp-boneColor', boneColor, 'boneColor');
+      setInput('inp-heartColor', heartColor, 'heartColor');
+      setInput('inp-brainColor', brainColor, 'brainColor');
+      setInput('inp-multiEye', multiEye, 'multiEye');
+
+      playTone(300, 'sawtooth', 0.14, 0.04, 720);
+      showToast('🎲 Created a brand-new weird specimen!');
+    }
+
+    function spawnOpponent(key) {
+      state.opponent = key;
+      state.encounterAnim = null;
+      const badge = document.getElementById('encounterBadge');
+      const status = document.getElementById('encounterStatus');
+      if (!key) {
+        badge.classList.add('hidden');
+        status.textContent = 'Pick an opponent to enter the lab!';
+        updateUIButtons();
+        return;
+      }
+      const opp = SPECIES_STYLE[key];
+      badge.textContent = `VS: ${opp.label.toUpperCase()}`;
+      badge.classList.remove('hidden');
+      status.textContent = `${SPECIES_STYLE[state.species].label} is facing ${opp.label}!`;
+      state.mood = `FACING ${opp.label.toUpperCase()}`;
+      document.getElementById('stateBadge').textContent = `STATE: ${state.mood}`;
+      updateUIButtons();
+      playTone(420, 'triangle', 0.12, 0.05, 620);
+      showToast(`⚔️ ${opp.label} entered the arena!`);
+    }
+
+    function interactOpponent(action) {
+      if (!state.opponent) {
+        showToast('Pick Fox, Cat, or Bear to face first!');
+        return;
+      }
+      const opp = SPECIES_STYLE[state.opponent];
+      const status = document.getElementById('encounterStatus');
+      state.sleepMode = false;
+      state.encounterAnim = { type: action, t: 0 };
+
+      if (action === 'greet') {
+        state.targetBpm = 96;
+        state.targetBrain = 72;
+        status.textContent = `Friendly sniff & greet with ${opp.label}!`;
+        playTone(540, 'sine', 0.16, 0.05, 680);
+        showToast(`👋 Friendly greet with ${opp.label}!`);
+      } else if (action === 'play') {
+        state.targetBpm = 148;
+        state.targetBrain = 88;
+        state.targetO2 = 90;
+        status.textContent = `Play-chasing ${opp.label} around the lab!`;
+        playTone(460, 'triangle', 0.18, 0.05, 820);
+        showToast(`🎾 Play chase! Heart & brain spiked.`);
+      } else if (action === 'roar') {
+        state.targetBpm = 175;
+        state.targetBrain = 96;
+        state.targetO2 = 82;
+        status.textContent = `Intense stare-down & roar vs ${opp.label}!`;
+        playTone(180, 'sawtooth', 0.25, 0.06, 95);
+        showToast(`💥 Roar! Adrenaline maxed out.`);
+      }
+    }
+
+    function toggleLayer(layerKey) {
+      state.layers[layerKey] = !state.layers[layerKey];
+      updateUIButtons();
+      playTone(state.layers[layerKey] ? 640 : 320, 'sine', 0.08, 0.04);
+    }
+
+    function applyPreset(preset) {
+      if (preset === 'full') {
+        state.layers = { flesh: true, bones: true, brain: true, organs: true };
+        showToast('View: Full Bio Scan');
+      } else {
+        state.layers = { flesh: false, bones: true, brain: true, organs: true };
+        showToast('View: X-Ray Mode');
+      }
+      updateUIButtons();
+      playTone(520, 'triangle', 0.1, 0.04, 740);
+    }
+
+    function inspectPart(partKey) {
+      const info = PART_INFO[partKey];
+      if (!info) return;
+      state.selectedPart = partKey;
+      document.getElementById('inspectTag').textContent = info.tag;
+      document.getElementById('inspectTitle').textContent = info.title;
+      document.getElementById('inspectDesc').textContent = info.desc;
+      playTone(620, 'sine', 0.08, 0.04, 780);
+    }
+
+    function runExperiment(type) {
+      if (type === 'feed') {
+        state.sleepMode = false;
+        state.foodPellet = { t: 0 };
+        state.targetEnergy = Math.min(100, state.targetEnergy + 22);
+        state.targetBpm = Math.min(130, state.targetBpm + 8);
+        state.mood = 'DIGESTING SNACK';
+        inspectPart('stomach');
+        playTone(480, 'sine', 0.12, 0.05, 680);
+        showToast('🍎 Dropped snack! Watch it reach the stomach.');
+      } else if (type === 'sprint') {
+        state.sleepMode = false;
+        state.targetBpm = 165;
+        state.targetBrain = 94;
+        state.targetO2 = 86;
+        state.mood = 'ADRENALINE SURGE';
+        inspectPart('heart');
+        playTone(260, 'sawtooth', 0.18, 0.05, 620);
+        showToast('⚡ Adrenaline rush! Heartbeat & nerve pulses spiking.');
+      } else if (type === 'calm') {
+        state.sleepMode = false;
+        state.targetBpm = 78;
+        state.targetBrain = 48;
+        state.targetO2 = 99;
+        state.mood = 'CALM & FOCUSED';
+        playTone(523.25, 'sine', 0.25, 0.05, 659.25);
+        showToast('🎵 Calm chime played — vitals stabilizing.');
+      } else if (type === 'oxygen') {
+        state.sleepMode = false;
+        state.targetO2 = 100;
+        state.targetBpm = Math.max(72, state.targetBpm - 14);
+        state.mood = 'DEEP RECOVERY BREATH';
+        inspectPart('lungs');
+        playTone(340, 'triangle', 0.35, 0.04, 480);
+        showToast('💨 Deep breath cycle initiated.');
+      } else if (type === 'sleep') {
+        state.sleepMode = true;
+        state.targetBpm = 56;
+        state.targetBrain = 24;
+        state.targetO2 = 96;
+        state.mood = 'RESTING / REM';
+        inspectPart('brain');
+        playTone(380, 'sine', 0.28, 0.04, 240);
+        showToast('💤 Specimen entered rest mode.');
+      } else if (type === 'reset') {
+        state.sleepMode = false;
+        state.foodPellet = null;
+        state.targetBpm = 88;
+        state.targetO2 = 98;
+        state.targetBrain = 54;
+        state.targetEnergy = 76;
+        state.mood = 'CALM & ALERT';
+        applyPreset('full');
+        showToast('🔄 Lab reset to baseline.');
+      }
+      document.getElementById('stateBadge').textContent = `STATE: ${state.mood}`;
+    }
+
+    function updateUIButtons() {
+      ['custom', 'fox', 'cat', 'bear'].forEach(k => {
+        const el = document.getElementById(`sp-${k}`);
+        if (!el) return;
+        const active = state.species === k;
+        el.className = `px-2.5 py-1.5 rounded-lg text-[11px] font-black uppercase transition cursor-pointer ${
+          active ? 'bg-gradient-to-r from-cyan-500 to-purple-600 text-white shadow' : 'text-purple-300/70 hover:text-white'
+        }`;
+      });
+
+      ['fox', 'cat', 'bear'].forEach(k => {
+        const el = document.getElementById(`opp-${k}`);
+        if (!el) return;
+        const active = state.opponent === k;
+        el.classList.toggle('ring-2', active);
+        el.classList.toggle('ring-cyan-400', active);
+      });
+
+      ['flesh', 'bones', 'brain', 'organs'].forEach(k => {
+        const el = document.getElementById(`layer-${k}`);
+        if (!el) return;
+        const active = state.layers[k];
+        el.className = `px-2.5 py-1.5 rounded-xl text-[11px] font-black uppercase transition cursor-pointer ${
+          active
+            ? 'bg-cyan-500/25 border border-cyan-400/60 text-cyan-100 shadow-[0_0_12px_rgba(34,211,238,0.28)]'
+            : 'bg-[#0b0419] border border-purple-500/25 text-purple-300/60 hover:text-white'
+        }`;
+      });
+    }
+
+    function updateBiometricsUI() {
+      const bpmVal = Math.round(state.bpm);
+      const o2Val = Math.round(state.oxygen);
+      const brainVal = Math.round(state.brainActivity);
+      const energyVal = Math.round(state.energy);
+
+      document.getElementById('valBpm').textContent = `${bpmVal} BPM`;
+      document.getElementById('barBpm').style.width = `${Math.min(100, Math.max(5, (bpmVal / 200) * 100))}%`;
+
+      document.getElementById('valO2').textContent = `${o2Val}%`;
+      document.getElementById('barO2').style.width = `${Math.min(100, Math.max(0, o2Val))}%`;
+
+      document.getElementById('valBrain').textContent = `${brainVal}%`;
+      document.getElementById('barBrain').style.width = `${Math.min(100, Math.max(0, brainVal))}%`;
+
+      document.getElementById('valEnergy').textContent = `${energyVal}%`;
+      document.getElementById('barEnergy').style.width = `${Math.min(100, Math.max(0, energyVal))}%`;
+    }
+
+    // Canvas Setup & Interactive Click Detection
+    const canvas = document.getElementById('labCanvas');
+    const ctx = canvas.getContext('2d');
+    let cw = 800;
+    let ch = 400;
+    let lastTs = 0;
+    let simTime = 0;
+    let beatPhase = 0;
+    let pulseTimer = 0;
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cw = Math.max(280, rect.width);
+      ch = Math.max(260, rect.height);
+      canvas.width = Math.round(cw * dpr);
+      canvas.height = Math.round(ch * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    function spawnRing(x, y, color) {
+      state.particles.push({ x, y, r: 8, alpha: 0.9, color });
+    }
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      for (const zone of state.hitZones) {
+        const dx = x - zone.x;
+        const dy = y - zone.y;
+        if (dx * dx + dy * dy <= (zone.r + 12) * (zone.r + 12)) {
+          inspectPart(zone.part);
+          spawnRing(zone.x, zone.y, zone.color);
+          return;
+        }
+      }
+      spawnRing(x, y, '#c084fc');
+    });
+
+    function drawAnimal(specKey, options) {
+      const {
+        originX,
+        originY,
+        scale,
+        facing = 1,
+        isOpponent = false,
+        breath = 0.5,
+        heartPulse = 0,
+        bounceY = 0
+      } = options;
+
+      const sp = SPECIES_STYLE[specKey] || SPECIES_STYLE.fox;
+      const bodyW = sp.bodyWidth || 1.0;
+      const legL = sp.legLen || 1.0;
+      const skullS = sp.skullSize || 1.0;
+      const ribC = Math.round(sp.ribCount || 6);
+      const heartS = sp.heartSize || 1.0;
+      const lungS = sp.lungSize || 1.0;
+      const stomS = sp.stomachSize || 1.0;
+      const brainS = sp.brainSize || 1.0;
+
+      ctx.save();
+      ctx.translate(originX, originY + bounceY);
+      ctx.scale(scale * facing, scale);
+
+      const headX = 148;
+      const headY = -58 + (!isOpponent && state.sleepMode ? 12 : 0);
+      const neckX = 88;
+      const neckY = -28;
+      const hipX = -105;
+      const hipY = 12;
+      const brainX = headX - 8;
+      const brainY = headY - 12;
+      const heartX = 36;
+      const heartY = 16;
+      const lungX = 10;
+      const lungY = 4;
+      const stomachX = -46;
+      const stomachY = 26;
+
+      if (!isOpponent) {
+        state.hitZones = [
+          { part: 'brain', x: originX + brainX * scale, y: originY + bounceY + brainY * scale, r: 28 * scale * brainS, color: sp.brainColor || '#e879f9' },
+          { part: 'heart', x: originX + heartX * scale, y: originY + bounceY + heartY * scale, r: 24 * scale * heartS, color: sp.heartColor || '#fb7185' },
+          { part: 'lungs', x: originX + lungX * scale, y: originY + bounceY + lungY * scale, r: 30 * scale * lungS, color: '#22d3ee' },
+          { part: 'stomach', x: originX + stomachX * scale, y: originY + bounceY + stomachY * scale, r: 26 * scale * stomS, color: '#34d399' },
+          { part: 'bones', x: originX - 10 * scale, y: originY + bounceY - 22 * scale, r: 32 * scale, color: sp.boneColor || '#e2e8f0' }
+        ];
+      }
+
+      // 1. FLESH LAYER
+      if (state.layers.flesh) {
+        ctx.save();
+        ctx.fillStyle = sp.flesh;
+        ctx.strokeStyle = sp.fleshStroke;
+        ctx.lineWidth = 2.5;
+
+        const tailSway = Math.sin(simTime * (state.bpm > 120 ? 6 : 2.2) + (isOpponent ? 1.5 : 0)) * 18;
+        ctx.beginPath();
+        ctx.moveTo(hipX - 24, hipY - 10);
+        ctx.quadraticCurveTo(hipX - 110 * sp.tailLen, hipY - 35 + tailSway, hipX - 155 * sp.tailLen, hipY + tailSway * 0.6);
+        ctx.quadraticCurveTo(hipX - 95 * sp.tailLen, hipY + 32 + tailSway * 0.5, hipX - 12, hipY + 26);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Torso
+        ctx.beginPath();
+        ctx.ellipse(-6, 12, 126 * bodyW, (62 + breath * 3.5) * (0.88 + bodyW * 0.14), -0.05, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Legs
+        ctx.beginPath();
+        ctx.roundRect(44, 52, 26, 78 * legL, 12);
+        ctx.roundRect(-84, 54, 28, 76 * legL, 12);
+        ctx.fill();
+        ctx.stroke();
+
+        // Head
+        ctx.beginPath();
+        ctx.ellipse(headX, headY, 54 * skullS, 38 * skullS, 0.14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Ears
+        if (sp.earSize > 0.25) {
+          ctx.beginPath();
+          ctx.moveTo(headX - 24 * skullS, headY - 28 * skullS);
+          ctx.lineTo(headX - 42 * skullS, headY - 72 * sp.earSize);
+          ctx.lineTo(headX - 2 * skullS, headY - 38 * skullS);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Eye(s)
+        ctx.fillStyle = !isOpponent && state.sleepMode ? '#94a3b8' : (isOpponent ? '#fb923c' : '#22d3ee');
+        if (!isOpponent && state.sleepMode) {
+          ctx.fillRect(headX + 18, headY - 6, 12, 2.5);
+        } else {
+          ctx.beginPath();
+          ctx.arc(headX + 24 * skullS, headY - 6 * skullS, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+          if (sp.multiEye) {
+            ctx.beginPath();
+            ctx.arc(headX + 10 * skullS, headY - 18 * skullS, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      // 2. BONES LAYER
+      if (state.layers.bones) {
+        ctx.save();
+        ctx.strokeStyle = !isOpponent && state.selectedPart === 'bones' ? '#38bdf8' : (sp.boneColor || 'rgba(226, 232, 240, 0.85)');
+        ctx.lineCap = 'round';
+
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(headX - 22, headY - 6);
+        ctx.quadraticCurveTo(neckX, neckY - 8, 25, -18);
+        ctx.quadraticCurveTo(-55, -24, hipX, hipY - 6);
+        ctx.stroke();
+
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.ellipse(headX - 4, headY - 6, 36 * skullS, 24 * skullS, 0.12, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.lineWidth = 3;
+        const ribStep = 112 / Math.max(2, ribC);
+        for (let i = 0; i < ribC; i++) {
+          const rx = 58 - i * ribStep;
+          const ry = -16;
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.quadraticCurveTo(rx - 8, ry + 34, rx + 4, ry + 56 + breath * 3);
+          ctx.stroke();
+        }
+
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(57, 36); ctx.lineTo(54, 86 * legL); ctx.lineTo(64, 122 * legL);
+        ctx.moveTo(-70, 32); ctx.lineTo(-76, 86 * legL); ctx.lineTo(-64, 122 * legL);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. ORGANS LAYER
+      if (state.layers.organs) {
+        ctx.save();
+        const lungScale = (1 + breath * 0.14) * lungS;
+        ctx.fillStyle = !isOpponent && state.selectedPart === 'lungs' ? 'rgba(34, 211, 238, 0.85)' : 'rgba(56, 189, 248, 0.55)';
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(lungX, lungY, 34 * lungScale, 24 * lungScale, -0.15, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.save();
+        const hScale = (1 + heartPulse * 0.28) * heartS;
+        const hCol = sp.heartColor || '#f43f5e';
+        ctx.fillStyle = hCol;
+        ctx.shadowColor = hCol;
+        ctx.shadowBlur = 14 + heartPulse * 14;
+        ctx.beginPath();
+        ctx.arc(heartX, heartY, 15 * hScale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.save();
+        const fullScale = (1 + (state.energy / 100) * 0.18) * stomS;
+        ctx.fillStyle = !isOpponent && state.selectedPart === 'stomach' ? 'rgba(52, 211, 153, 0.85)' : 'rgba(16, 185, 129, 0.58)';
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(stomachX, stomachY, 26 * fullScale, 18 * fullScale, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        if (!isOpponent && state.foodPellet) {
+          const t = state.foodPellet.t;
+          const fx = (headX + 38) + (stomachX - (headX + 38)) * t;
+          const fy = (headY + 12) + (stomachY - (headY + 12)) * t - Math.sin(t * Math.PI) * 18;
+          ctx.fillStyle = '#4ade80';
+          ctx.shadowColor = '#4ade80';
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        }
+      }
+
+      // 4. BRAIN & NERVE PULSES
+      if (state.layers.brain) {
+        ctx.save();
+        const bCol = sp.brainColor || '#c084fc';
+        ctx.fillStyle = bCol;
+        ctx.shadowColor = bCol;
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.ellipse(brainX, brainY, 22 * brainS, 14 * brainS, 0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        if (!isOpponent) {
+          for (const p of state.pulses) {
+            const px = brainX + (hipX - brainX) * p.t;
+            const py = brainY + (hipY - brainY) * p.t - Math.sin(p.t * Math.PI) * 16;
+            ctx.fillStyle = '#22d3ee';
+            ctx.beginPath();
+            ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    function drawFrame(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      simTime += dt;
+
+      // Smooth biometric interpolation
+      const lerp = 1 - Math.exp(-dt * 2.2);
+      state.bpm += (state.targetBpm - state.bpm) * lerp;
+      state.oxygen += (state.targetO2 - state.oxygen) * lerp;
+      state.brainActivity += (state.targetBrain - state.brainActivity) * lerp;
+      state.energy += (state.targetEnergy - state.energy) * lerp;
+
+      // Natural energy drain
+      state.targetEnergy = Math.max(30, state.targetEnergy - dt * (state.bpm > 120 ? 1.8 : 0.35));
+
+      // Heartbeat phase synced to BPM
+      beatPhase += dt * (state.bpm / 60) * Math.PI * 2;
+      const heartPulse = Math.pow(Math.max(0, Math.sin(beatPhase)), 6);
+
+      // Breath phase
+      const breathSpeed = state.sleepMode ? 1.3 : state.bpm > 120 ? 3.8 : 2.1;
+      const breath = (Math.sin(simTime * breathSpeed) + 1) * 0.5;
+
+      // Spawn brain-to-spine nerve pulses
+      pulseTimer -= dt;
+      const pulseSpeedMult = (SPECIES_STYLE[state.species].pulseSpeed || 1.0);
+      const pulseInterval = Math.max(0.18, (1.3 - (state.brainActivity / 100) * 0.95) / pulseSpeedMult);
+      if (pulseTimer <= 0 && state.layers.brain) {
+        state.pulses.push({ t: 0 });
+        pulseTimer = pulseInterval;
+      }
+
+      // Advance pulses & food pellet
+      for (let i = state.pulses.length - 1; i >= 0; i--) {
+        state.pulses[i].t += dt * (state.bpm > 120 ? 1.6 : 0.85) * pulseSpeedMult;
+        if (state.pulses[i].t > 1) state.pulses.splice(i, 1);
+      }
+
+      let encounterOffsetX = 0;
+      let bounceY = 0;
+      if (state.encounterAnim) {
+        state.encounterAnim.t += dt;
+        const t = state.encounterAnim.t;
+        if (state.encounterAnim.type === 'greet') {
+          encounterOffsetX = Math.sin(Math.min(1, t / 1.1) * Math.PI) * 28;
+        } else if (state.encounterAnim.type === 'play') {
+          encounterOffsetX = Math.sin(t * 7) * 20;
+          bounceY = -Math.abs(Math.sin(t * 8)) * 18;
+        } else if (state.encounterAnim.type === 'roar') {
+          encounterOffsetX = Math.sin(Math.min(1, t / 0.8) * Math.PI) * 34;
+          bounceY = -Math.sin(Math.min(1, t / 0.8) * Math.PI) * 10;
+        }
+        if (t > 1.2) state.encounterAnim = null;
+      }
+
+      // Advance pulses & food pellet
+      for (let i = state.pulses.length - 1; i >= 0; i--) {
+        state.pulses[i].t += dt * (state.bpm > 120 ? 1.6 : 0.85);
+        if (state.pulses[i].t > 1) state.pulses.splice(i, 1);
+      }
+
+      if (state.foodPellet) {
+        state.foodPellet.t += dt * 0.85;
+        if (state.foodPellet.t >= 1) {
+          spawnRing(cw * 0.44, ch * 0.53, '#34d399');
+          state.foodPellet = null;
+        }
+      }
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.r += dt * 70;
+        p.alpha -= dt * 1.4;
+        if (p.alpha <= 0) state.particles.splice(i, 1);
+      }
+
+      // Clear background
+      ctx.clearRect(0, 0, cw, ch);
+
+      // Subtle scanner line
+      const scanY = (simTime * 55) % ch;
+      ctx.fillStyle = 'rgba(34, 211, 238, 0.04)';
+      ctx.fillRect(0, scanY, cw, 2);
+
+      // Coordinate system scaled to canvas
+      const hasOpp = Boolean(state.opponent);
+      const cy = ch * 0.52 + Math.sin(simTime * breathSpeed) * 2.5;
+      const baseScale = Math.min(cw / 640, ch / 380) * 1.05;
+      const scale = hasOpp ? baseScale * 0.62 : baseScale;
+      const playerX = hasOpp ? cw * 0.28 + encounterOffsetX : cw * 0.5;
+
+      drawAnimal(state.species, {
+        originX: playerX,
+        originY: cy,
+        scale,
+        facing: 1,
+        isOpponent: false,
+        breath,
+        heartPulse,
+        bounceY
+      });
+
+      if (hasOpp) {
+        const oppX = cw * 0.72 - encounterOffsetX;
+        drawAnimal(state.opponent, {
+          originX: oppX,
+          originY: cy,
+          scale,
+          facing: -1,
+          isOpponent: true,
+          breath,
+          heartPulse: heartPulse * 0.8,
+          bounceY: state.encounterAnim && state.encounterAnim.type === 'play' ? -bounceY * 0.5 : 0
+        });
+      }
+
+      // Click ripple particles
+      for (const p of state.particles) {
+        ctx.save();
+        ctx.strokeStyle = p.color;
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      updateBiometricsUI();
+      requestAnimationFrame(drawFrame);
+    }
+
+    window.onload = function () {
+      resizeCanvas();
+      updateUIButtons();
+      requestAnimationFrame(drawFrame);
+    };
+  </script>
+</body>
+</html>
